@@ -6,8 +6,8 @@ const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
-  ]
+    GatewayIntentBits.MessageContent,
+  ],
 });
 
 client.once('ready', () => {
@@ -15,24 +15,44 @@ client.once('ready', () => {
 });
 
 client.on('messageCreate', async (msg) => {
+  // abaikan bot lain
   if (msg.author.bot) return;
+
+  // hanya respon jika bot di-mention
   if (!msg.mentions.has(client.user)) return;
 
+  // ambil pesan user tanpa mention bot
   const text = msg.content.replace(/<@!?\d+>/g, '').trim();
+  if (!text) {
+    await msg.reply('Silakan tulis pertanyaan setelah mention 🤖');
+    return;
+  }
 
   try {
-    const res = await axios.post(process.env.N8N_WEBHOOK, {
-      user: msg.author.username,
-      content: text
-    });
+    // kirim ke n8n
+    const res = await axios.post(
+      process.env.N8N_WEBHOOK,
+      {
+        user: msg.author.username,
+        content: text,
+      },
+      {
+        timeout: 15000,                // jangan gantung
+        validateStatus: () => true,    // jangan throw walau status bukan 2xx
+      }
+    );
 
-    console.log("N8N RESPONSE:", res.data);
+    console.log('N8N STATUS:', res.status);
+    console.log('N8N RESPONSE:', res.data);
 
     let reply;
 
+    // n8n biasanya kirim ARRAY
     if (Array.isArray(res.data)) {
       reply = res.data[0]?.reply;
-    } else {
+    }
+    // fallback kalau object
+    else if (res.data && typeof res.data === 'object') {
       reply = res.data.reply;
     }
 
@@ -44,7 +64,7 @@ client.on('messageCreate', async (msg) => {
     await msg.reply(reply);
 
   } catch (err) {
-    console.error("ERROR:", err.message);
+    console.error('ERROR KE N8N:', err);
     await msg.reply('Gagal menghubungi n8n ❌');
   }
 });
