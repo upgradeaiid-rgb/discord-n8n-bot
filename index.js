@@ -18,7 +18,7 @@ client.on('messageCreate', async (msg) => {
   if (msg.author.bot) return;
   if (!msg.mentions.has(client.user)) return;
 
-  const text = msg.content.replace(/<@.*?>/, '').trim();
+  const text = msg.content.replace(/<@!?\d+>/g, '').trim();
 
   try {
     const res = await axios.post(process.env.N8N_WEBHOOK, {
@@ -26,9 +26,25 @@ client.on('messageCreate', async (msg) => {
       content: text
     });
 
-    await msg.reply(res.data.reply || 'Tidak ada balasan dari n8n');
+    console.log("N8N RESPONSE:", res.data);
+
+    let reply;
+
+    if (Array.isArray(res.data)) {
+      reply = res.data[0]?.reply;
+    } else {
+      reply = res.data.reply;
+    }
+
+    if (!reply) {
+      await msg.reply('Tidak ada balasan dari n8n');
+      return;
+    }
+
+    await msg.reply(reply);
+
   } catch (err) {
-    console.error(err);
+    console.error("ERROR:", err.message);
     await msg.reply('Gagal menghubungi n8n ❌');
   }
 });
